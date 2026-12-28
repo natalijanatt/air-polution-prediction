@@ -1,5 +1,9 @@
-"""Poređenje na trening gradovima. Opcija --filter proverava četiri sumnjiva reda."""
+"""Poređenje na trening gradovima. Opcija --filter proverava četiri sumnjiva reda.
+
+Funkcije i pripremu podataka uzima iz sveske, bez ijednog obučavanja iz nje.
+"""
 import argparse
+import ast
 import hashlib
 import json
 import os
@@ -7,17 +11,52 @@ import os
 if __name__ == "__main__":
     os.environ["OMP_NUM_THREADS"] = "1"
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import sklearn
 from sklearn.base import clone
 from sklearn.model_selection import GroupKFold
 
-from obuci_zavrsne_modele import hgb, load_from_notebook
 
-
-# Potpis rasporeda gradova iz cv sačuvanog modela zavrsni_stacking.joblib.
+NOTEBOOK = Path(__file__).with_name("projekat.ipynb")
+# Dodele iz sveske koje su potrebne za pripremu podataka. Ostale (pretrage, obučavanja) se preskaču.
+NOTEBOOK_VALUES = {
+    "DATA_DIR", "RANDOM_STATE", "TEST_SIZE", "ID_COL", "GROUP_COL", "DATE_COL", "TARGET", "LEAKY_COLS", "NON_FEATURE_COLS",
+    "WEATHER_COLS", "SATELLITE_PRODUCTS", "MAIN_MEASUREMENT", "STUCK_SENSOR_MIN_VALUE", "BASELINE", "N_SPLITS", "TREE_N_JOBS",
+    "PLAIN_TARGET", "LOG_TARGET", "LOG", "TUNED", "REDUCED", "raw", "train", "train_eda", "base_features", "CH4_COLUMNS",
+    "train_clean", "X_train", "city_cv", "CV_SPLITS",
+}
+# Potpis rasporeda gradova u CV_SPLITS iz sveske, uz verzije paketa iz requirements.txt.
 REFERENCE_SPLITS = "ab1a8bbd3236f577df36aac4707c204e2fb4b5965447b1b4d19021a5a5ae9af6"
+
+
+def is_needed(node):
+    if isinstance(node, (ast.Import, ast.ImportFrom, ast.FunctionDef, ast.ClassDef)):
+        return True
+    if not isinstance(node, ast.Assign):
+        return False
+    names = {name.id for target in node.targets for name in ast.walk(target) if isinstance(name, ast.Name)}
+    return bool(names & NOTEBOOK_VALUES)
+
+
+def load_from_notebook():
+    """Izvršava samo uvoze, definicije i pripremu podataka iz sveske."""
+    namespace = {}
+    for cell in json.loads(NOTEBOOK.read_text(encoding="utf-8"))["cells"]:
+        if cell["cell_type"] == "code":
+            needed = [node for node in ast.parse("".join(cell["source"])).body if is_needed(node)]
+            exec(compile(ast.Module(needed, []), cell["id"], "exec"), namespace)
+    return namespace
+
+
+def fixed_hgb(nb):
+    """Isti HGB za sva poređenja. Nije završni model iz sveske: ima manje stabala i nema RFE."""
+    regressor = nb["HistGradientBoostingRegressor"](
+        learning_rate=0.1, max_iter=400, max_leaf_nodes=63, min_samples_leaf=20, l2_regularization=10,
+        max_features=0.3, early_stopping=False, random_state=nb["RANDOM_STATE"])
+    return nb["with_log_target"](nb["make_model"](regressor, scale=False))
 
 
 def report_splits(groups, splits):
@@ -26,9 +65,9 @@ def report_splits(groups, splits):
     assert np.array_equal(np.sort(np.concatenate([va for _, va in splits])), np.arange(len(groups)))
     signature = hashlib.sha256(json.dumps(assignment, sort_keys=True).encode()).hexdigest()
     if signature == REFERENCE_SPLITS:
-        print("Raspored gradova odgovara sačuvanom stackingu.")
+        print("Raspored gradova odgovara svesci.")
     else:
-        print("Upozorenje: raspored gradova se razlikuje od sačuvanog stackinga. Proverite verzije paketa.")
+        print("Upozorenje: raspored gradova se razlikuje od sveske. Proverite verzije paketa.")
 
 
 def rolling_mean(values, cities, dates, days):
@@ -122,7 +161,7 @@ def main():
     dates = nb["train_clean"][nb["DATE_COL"]]
     print(f"sklearn {sklearn.__version__}, pandas {pd.__version__}, numpy {np.__version__}")
     report_splits(groups, nb["CV_SPLITS"])
-    model = nb["with_log_target"](hgb(nb, 63)).set_params(model__regressor__max_iter=400)
+    model = fixed_hgb(nb)
     if args.filter:
         check_filter(nb, model)
         return
