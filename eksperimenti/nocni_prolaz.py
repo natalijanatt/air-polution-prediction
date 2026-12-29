@@ -1,8 +1,8 @@
 """Pokreće sve faze eksperimenta sa istorijom, bez ručnog biranja pobednika.
 
 python -m eksperimenti.nocni_prolaz proba      --oznaka proba
-python -m eksperimenti.nocni_prolaz pun        --oznaka 2026-12-29 --rok 6
-python -m eksperimenti.nocni_prolaz nastavak   --oznaka 2026-12-29 --rok 6
+python -m eksperimenti.nocni_prolaz pun        --oznaka 2026-12-28
+python -m eksperimenti.nocni_prolaz nastavak   --oznaka 2026-12-28
 """
 import argparse
 import ctypes
@@ -75,7 +75,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("rezim", choices=["proba", "pun", "nastavak"])
     parser.add_argument("--oznaka", required=True, help="naziv direktorijuma u modeli/istorija/")
-    parser.add_argument("--rok", type=float, help="koliko sati sme da traje")
+    parser.add_argument("--rok", type=float, help="planirano trajanje u satima, uz moguće skraćivanje pretrage i dopunskih provera")
     parser.add_argument("--na-bateriji", action="store_true", help="dozvoljava rad bez punjača")
     arguments = parser.parse_args()
     exists = (RUNS / arguments.oznaka / "zapis.json").exists()
