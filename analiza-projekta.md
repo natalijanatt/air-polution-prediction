@@ -1,5 +1,9 @@
 # Analiza projekta o dnevnim vrednostima PM2.5
 
+> **Ovaj dokument se odnosi na prethodnu verziju projekta**, u kojoj su završni modeli koristili 76 atributa posmatranog dana. Brojevi delova i rezultati ne odgovaraju sadašnjoj svesci. Aktuelni rezultati su u [projekat.ipynb](projekat.ipynb), a uputstvo za pokretanje u [README.md](README.md).
+>
+> Skripte `provera_optimizacije.py` i `obuci_zavrsne_modele.py` su u međuvremenu obrisane. Mogu se naći u Git istoriji, u commit-ima `0a8ede1` i `27c2b3b`.
+
 ## Zaključak za predaju
 
 Sveska [projekat.ipynb](projekat.ipynb) pokriva glavne zahteve iz [zadatka](zadatak.md). Najvažnije dopune su preciznije tumačenje skale cilja, provera efekta uklanjanja četiri reda i dokumentovano izvršavanje sveske od početka do kraja. Za poboljšanje modela najveći izmereni dobitak donose vremenski prozori nad dostupnim ulazima iz istog grada.
@@ -101,7 +105,7 @@ print(city_table[["MAE HGB", "MAE Stacking"]].mean())
 
 ## Eksperiment sa istorijom vremenskih i satelitskih podataka
 
-Skripta [provera_optimizacije.py](provera_optimizacije.py) koristi samo trening gradove za obuku, biranje ulaza i računanje metrika. Pokreće se iz korena projekta u Python okruženju iz README-a.
+Skripta `provera_optimizacije.py` (obrisana, vidi napomenu na početku) koristi samo trening gradove za obuku, biranje ulaza i računanje metrika. Pokreće se iz korena projekta u Python okruženju iz README-a.
 
 ```powershell
 python provera_optimizacije.py

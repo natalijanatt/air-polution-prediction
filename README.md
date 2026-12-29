@@ -1,4 +1,4 @@
-# Predviđanje dnevne koncentracije PM2.5 u gradovima
+# Predviđanje dnevnog nivoa PM2.5 u gradovima
 
 Projekat iz mašinskog učenja. Postupak, rezultati i diskusija su u svesci [projekat.ipynb](projekat.ipynb).
 
