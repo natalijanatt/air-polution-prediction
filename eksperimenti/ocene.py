@@ -64,7 +64,7 @@ def compare_pair(new, reference, data, splits):
     folds = pd.Series([gap.iloc[val_idx].mean() for _, val_idx in splits])
     low, high = paired_city_ci(gap, data.cities)
     return {"razlika (prosek podela)": folds.mean(), "razlika (svi redovi)": gap.mean(), "donja granica": low, "gornja granica": high,
-            "bolji u podela": f"{(folds < 0).sum()} od {len(folds)}", "bolji u gradova": int((gap.groupby(data.cities).mean() < 0).sum())}
+            "pobede po podelama": f"{(folds < 0).sum()} od {len(folds)}", "broj gradova sa manjim MAE": int((gap.groupby(data.cities).mean() < 0).sum())}
 
 
 # ---------- Upozorenja i epizode ----------
