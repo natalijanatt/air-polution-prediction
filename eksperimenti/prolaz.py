@@ -277,8 +277,30 @@ class Run:
     def stack(self, members, meta):
         """Predikcije stackinga: spoljašnje, unutrašnje po podelama i koeficijenti metamodela."""
         key = tuple(members.items()), meta
-        if key in self._stacks:
-            return self._stacks[key]
+        if key not in self._stacks:
+            self._stacks[key] = self.load_stack(members, meta) or self.fit_stack(members, meta)
+        return self._stacks[key]
+
+    def stack_path(self, members, meta):
+        """Naziv datoteke je potpis: isti članovi, metamodel, podaci, podele i kod."""
+        signature = digest([self.signature, [(name, dataclasses.asdict(spec)) for name, spec in members.items()], meta])
+        return self.folder / "stacking" / f"{signature}.joblib"
+
+    def load_stack(self, members, meta):
+        path = self.stack_path(members, meta)
+        if not path.exists():
+            return None
+        try:
+            result = joblib.load(path)
+            outer, inner_table = result["spoljašnje"], result["unutrašnje"]
+            complete = outer.shape == (len(self.data.y),) and np.isfinite(outer).all() and list(result["težine"].columns) == list(members)
+            complete = complete and all(np.isfinite(inner_table[train_idx, fold]).all() for fold, (train_idx, _) in enumerate(self.splits))
+            return result if complete else None
+        except Exception as error:
+            self.log(f"Neispravan stacking {path.name} računa se ponovo: {error}")
+            return None
+
+    def fit_stack(self, members, meta):
         y, inner_table = self.data.y.to_numpy(), np.full((len(self.data.y), self.setup.n_splits), np.nan)
         outer, weights = np.full(len(y), np.nan), []
         for fold, (train_idx, val_idx) in enumerate(self.splits):
@@ -287,8 +309,10 @@ class Run:
             meta_model = clone(META_MODELS[meta]).fit(meta_train, y[train_idx])
             inner_table[train_idx, fold], outer[val_idx] = meta_model.predict(meta_train), meta_model.predict(meta_val)
             weights.append(meta_model.coef_)
-        self._stacks[key] = {"spoljašnje": outer, "unutrašnje": inner_table, "težine": pd.DataFrame(weights, columns=list(members))}
-        return self._stacks[key]
+        result = {"spoljašnje": outer, "unutrašnje": inner_table, "težine": pd.DataFrame(weights, columns=list(members))}
+        path = self.stack_path(members, meta)
+        save_atomically(result, path, compress=3)
+        return result
 
     # ---------- Kandidati ----------
 
